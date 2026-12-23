@@ -32,6 +32,13 @@ bool (*streamdeck::handlers::obs_frontend::obs_frontend_recording_add_chapter)(c
 void (*streamdeck::handlers::obs_frontend::obs_frontend_tbar)(int);
 
 
+// The frontend returns an owned string, including when called from an event.
+static std::string current_scene_collection_name()
+{
+	std::unique_ptr<char, decltype(&bfree)> name(obs_frontend_get_current_scene_collection(), &bfree);
+	return name ? name.get() : "";
+}
+
 // Converts a sync function into an async function
 static std::function<void(std::weak_ptr<void>, std::shared_ptr<streamdeck::jsonrpc::request>)> make_async(
 	obs_task_type task_type [[maybe_unused]],
@@ -267,9 +274,7 @@ void streamdeck::handlers::obs_frontend::handle(enum obs_frontend_event event)
 				active_profile = name;
 				bfree(name);
 
-				name                    = obs_frontend_get_current_scene_collection();
-				active_scene_collection = name;
-				bfree(name);
+				active_scene_collection = current_scene_collection_name();
 
 				struct obs_frontend_source_list list = {0};
 				obs_frontend_get_transitions(&list);
@@ -393,14 +398,14 @@ void streamdeck::handlers::obs_frontend::handle(enum obs_frontend_event event)
 		case OBS_FRONTEND_EVENT_SCENE_COLLECTION_RENAMED:
 			method = "obs.frontend.event.scenecollection.renamed";
 			reply["from"]            = active_scene_collection;
-			active_scene_collection = obs_frontend_get_current_scene_collection();
+			active_scene_collection = current_scene_collection_name();
 			reply["to"]            = active_scene_collection;
 			break;
 		#endif
 
 		case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED:
 			method                  = "obs.frontend.event.scenecollection";
-			active_scene_collection = obs_frontend_get_current_scene_collection();
+			active_scene_collection = current_scene_collection_name();
 			reply["collection"] = active_scene_collection;
 			break;
 
@@ -1055,8 +1060,7 @@ void streamdeck::handlers::obs_frontend::scenecollection(std::weak_ptr<void>    
 					}
 				}
 
-				const char* col = obs_frontend_get_current_scene_collection();
-				res->set_result(col ? col : "");
+				res->set_result(current_scene_collection_name());
 			} catch (streamdeck::jsonrpc::error const& ex) {
 				res->set_error(ex.id(), ex.what() ? ex.what() : "Unknown error.");
 			}
