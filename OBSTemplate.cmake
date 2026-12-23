@@ -1,15 +1,22 @@
 cmake_minimum_required(VERSION 3.28...3.30)
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
+option(USE_LOCAL_OBS_SDK "Build against an installed OBS SDK and Qt 6 via CMAKE_PREFIX_PATH" OFF)
+if(NOT USE_LOCAL_OBS_SDK)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
+elseif(WIN32)
+  set(D_PLATFORM_WINDOWS ON)
+endif()
 
 set(_name StreamDeckPlugin${PROJECT_SUFFIX} )
 
 option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" ON)
 option(ENABLE_QT "Use Qt functionality" OFF)
 
-include(compilerconfig)
-include(defaults)
-include(helpers)
+if(NOT USE_LOCAL_OBS_SDK)
+  include(compilerconfig)
+  include(defaults)
+  include(helpers)
+endif()
 
 add_library(${CMAKE_PROJECT_NAME} MODULE)
 
@@ -96,8 +103,13 @@ if(NOT BUILD_LOADER)
     find_package(obs-frontend-api REQUIRED)
     target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE OBS::obs-frontend-api)
 
-    find_qt(COMPONENTS Widgets Core)
-    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt::Core Qt::Widgets)
+    if(USE_LOCAL_OBS_SDK)
+        find_package(Qt6 REQUIRED COMPONENTS Widgets Core)
+        target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Core Qt6::Widgets)
+    else()
+        find_qt(COMPONENTS Widgets Core)
+        target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt::Core Qt::Widgets)
+    endif()
     set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES
         AUTOMOC ON
         AUTOUIC ON
@@ -139,6 +151,11 @@ if(D_PLATFORM_WINDOWS) # Windows Support
         "generated/version.rc"
         @ONLY
     )
+    if(USE_LOCAL_OBS_SDK)
+        target_sources(${CMAKE_PROJECT_NAME} PRIVATE "${PROJECT_BINARY_DIR}/generated/version.rc")
+    endif()
 endif()
 
-set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
+if(NOT USE_LOCAL_OBS_SDK)
+    set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
+endif()
