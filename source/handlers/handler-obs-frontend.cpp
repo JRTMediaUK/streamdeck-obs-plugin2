@@ -16,6 +16,7 @@
 #include "handler-obs-frontend.hpp"
 #include <memory>
 #include <mutex>
+#include <utility>
 #include "module.hpp"
 #include "server.hpp"
 #include "handler-obs-source.hpp"
@@ -259,6 +260,14 @@ void streamdeck::handlers::obs_frontend::handle_frontend_event(enum obs_frontend
 	static_cast<streamdeck::handlers::obs_frontend*>(private_data)->handle(event);
 }
 
+void streamdeck::handlers::obs_frontend::update_scene_collection()
+{
+	// OBS 32 sends CHANGED before RENAMED. Keep the old name across both events.
+	auto name = current_scene_collection_name();
+	if (name != active_scene_collection)
+		previous_scene_collection = std::exchange(active_scene_collection, std::move(name));
+}
+
 void streamdeck::handlers::obs_frontend::handle(enum obs_frontend_event event)
 {
 	try {
@@ -396,16 +405,16 @@ void streamdeck::handlers::obs_frontend::handle(enum obs_frontend_event event)
 
 		#if OBS_MINIMUM_SUPPORT >= 280000
 		case OBS_FRONTEND_EVENT_SCENE_COLLECTION_RENAMED:
-			method = "obs.frontend.event.scenecollection.renamed";
-			reply["from"]            = active_scene_collection;
-			active_scene_collection = current_scene_collection_name();
-			reply["to"]            = active_scene_collection;
+			update_scene_collection();
+			method        = "obs.frontend.event.scenecollection.renamed";
+			reply["from"] = previous_scene_collection;
+			reply["to"]   = active_scene_collection;
 			break;
 		#endif
 
 		case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED:
-			method                  = "obs.frontend.event.scenecollection";
-			active_scene_collection = current_scene_collection_name();
+			update_scene_collection();
+			method              = "obs.frontend.event.scenecollection";
 			reply["collection"] = active_scene_collection;
 			break;
 

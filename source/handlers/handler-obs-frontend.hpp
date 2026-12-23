@@ -35,6 +35,7 @@ namespace streamdeck {
 			private:
 			static void handle_frontend_event(enum obs_frontend_event event, void* private_data);
 			void        handle(enum obs_frontend_event event);
+			void        update_scene_collection();
 
 			static void on_rename_transition(void*, calldata_t* calldata);
 
@@ -110,6 +111,7 @@ namespace streamdeck {
 			private:
 			os_cpu_usage_info_t* cpu_info;
 			std::string active_scene_collection;
+			std::string previous_scene_collection;
 			std::string active_profile;
 			bool                 is_loaded;
 			static void*                frontend_library;
